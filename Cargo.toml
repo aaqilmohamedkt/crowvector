@@ -1,0 +1,13 @@
+[package]
+name = "crowvector"
+version = "0.1.0"
+edition = "2021"
+description = "HNSW vector search engine from scratch in Rust — zero dependencies, local-first semantic search"
+license = "MIT"
+keywords = ["vector-search", "hnsw", "embeddings", "semantic-search", "rust"]
+categories = ["algorithms", "database-implementations"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
