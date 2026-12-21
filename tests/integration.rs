@@ -66,5 +66,48 @@ fn text_search_finds_relevant_doc() {
 #[test]
 fn empty_index_returns_no_hits() {
     let idx = Index::new(8, Params::default());
-    assert!(idx.search(&[0.0; 8], 5).is_empty());
+    let nonzero = [1.0; 8];
+    for query in [[0.0; 8], nonzero] {
+        assert!(idx.search(&query, 5).is_empty());
+        assert!(idx.brute_force(&query, 5).is_empty());
+    }
+}
+
+#[test]
+fn oversized_k_returns_only_indexed_vectors() {
+    let mut idx = Index::new(3, Params::default());
+    let query = [1.0, 0.0, 0.0];
+    idx.insert("a", query.to_vec());
+    idx.insert("b", vec![0.0, 1.0, 0.0]);
+    idx.insert("c", vec![0.0, 0.0, 1.0]);
+
+    for hits in [idx.search(&query, 100), idx.brute_force(&query, 100)] {
+        assert_eq!(hits.len(), idx.len());
+        assert_eq!(hits[0].label, "a");
+        let mut labels: Vec<_> = hits.iter().map(|hit| hit.label.as_str()).collect();
+        labels.sort_unstable();
+        assert_eq!(labels, ["a", "b", "c"]);
+    }
+}
+
+#[test]
+fn zero_vector_insert_and_query_have_finite_scores() {
+    let mut idx = Index::new(3, Params::default());
+    idx.insert("zero", vec![0.0; 3]);
+    let query = [1.0, 0.0, 0.0];
+    idx.insert("nonzero", query.to_vec());
+
+    for hits in [idx.search(&query, 2), idx.brute_force(&query, 2)] {
+        assert_eq!(hits.len(), 2);
+        assert_eq!(hits[0].label, "nonzero");
+        assert!((hits[0].score - 1.0).abs() < f32::EPSILON);
+        assert_eq!(hits[1].label, "zero");
+        assert_eq!(hits[1].score, 0.0);
+    }
+
+    let zero = [0.0; 3];
+    for hits in [idx.search(&zero, 2), idx.brute_force(&zero, 2)] {
+        assert_eq!(hits.len(), 2);
+        assert!(hits.iter().all(|hit| hit.score.is_finite() && hit.score == 0.0));
+    }
 }
